@@ -4,7 +4,7 @@ A browser-based, bilingual (**TR / EN**) interactive radiometric thermal camera 
 
 The virtual lab is built on measurements from a **1/4-scale 3D-printed Aachen axial turbine** test rig and a **Testo 872** (ε = 0.95) thermal camera. It lets users experience and analytically verify Stefan-Boltzmann radiation physics, emissivity (ε) and reflected-temperature errors, color-scale (*Level & Span*) illusions, and spatial-resolution (*IFOV*) limits in real time.
 
-> **Live Demo (GitHub Pages):** `https://ilkerkok001.github.io/Infrared Thermal Camera & IR Thermography/`
+> **Live Demo (GitHub Pages):** [https://ilkerkok001.github.io/Infrared Thermal Camera & IR Thermography/](https://ilkerkok001.github.io/Infrared-Thermal-Camera-IR-Thermography/)
 
 ---
 
