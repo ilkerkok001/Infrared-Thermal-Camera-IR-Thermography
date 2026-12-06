@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kızılötesi Termal Kamera ve IR Termografi | AEE 203 Sanal Laboratuvarı</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Üst Sabit Gezinme Çubuğu -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#sim">AEE 203 · IR Termografi Lab</a>
+      <nav class="nav-links" aria-label="Bölüm Menüsü">
+        <a href="#sim">Simülatör</a>
+        <a href="#sec1">1 Ne Ölçer</a>
+        <a href="#sec2">2 İç Yapı</a>
+        <a href="#sec3">3 Emisyon</a>
+        <a href="#sec4">4 Skala</a>
+        <a href="#sec5">5 IFOV &amp; NETD</a>
+        <a href="#sec6">6 IR vs TC</a>
+        <a href="#sec7">7 Doğrulama</a>
+        <a href="#sec8">8 Quiz</a>
+      </nav>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <button class="lang-btn active" data-lang="tr" type="button">TR</button>
+        <button class="lang-btn" data-lang="en" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Başlık -->
+  <section class="hero">
+    <div class="container">
+      <div class="badge">AEE 203 Measurement Techniques &amp; Instrumentation</div>
+      <h1>Kızılötesi Termal Kamera ve IR Termografi</h1>
+      <p class="lead">
+        Stefan-Boltzmann radyasyon fiziğini, emisyon (ε) ve yansıyan sıcaklık hatalarını, renk skalası
+        yanılsamalarını ve uzamsal çözünürlük (IFOV) sınırlarını 1/4 ölçekli 3B baskı Aachen türbini
+        deney düzeneği üzerinde canlı olarak inceleyin.
+      </p>
+    </div>
+  </section>
+
+  <!-- ANA SİMÜLATÖR PANELİ -->
+  <section id="sim" class="sim-wrapper">
+    <div class="container">
+      <div class="sim-header">
+        <div>
+          <h2>Radyometrik Termal Kamera Simülatörü (Testo 872 Modeli)</h2>
+          <p class="sim-sub">Termal görüntü üzerinde fareyle gezinin veya bir noktaya tıklayıp kilitleyin; emisyon, yansıma ve mesafe ayarlarının okumayı nasıl bozduğunu izleyin.</p>
+        </div>
+        <div class="sim-actions">
+          <button id="btnNuc" class="btn btn-ghost" type="button">Shutter NUC</button>
+          <button id="btnReset" class="btn btn-primary" type="button">↺ Varsayılan (3000 dev/dk)</button>
+        </div>
+      </div>
+
+      <!-- Hazır Ders Senaryoları -->
+      <div class="preset-bar">
+        <span class="preset-label">Hazır Senaryo:</span>
+        <button class="preset-btn active" data-preset="t3000" type="button">3000 dev/dk Türbin (Bitiş)</button>
+        <button class="preset-btn" data-preset="t1500" type="button">1500 dev/dk Türbin (Bitiş)</button>
+        <button class="preset-btn preset-danger" data-preset="emissivityTrap" type="button">Tuzak: Parlak Metal (Yanlış ε)</button>
+        <button class="preset-btn preset-warn" data-preset="reflectionTrap" type="button">Tuzak: Sıcak Lamba Yansıması</button>
+        <button class="preset-btn preset-warn" data-preset="autoSpanIllusion" type="button">Auto-Span Renk Yanılsaması</button>
+        <button class="preset-btn preset-danger" data-preset="ifovTrap" type="button">Mesafe &amp; IFOV Ortalaması</button>
+        <button class="preset-btn" data-preset="noisyNetd" type="button">Yüksek Termal Gürültü (NETD)</button>
+        <button class="preset-btn" data-preset="thermocoupleCmp" type="button">IR vs. Temaslı Termokupl</button>
+      </div>
+
+      <!-- Durum / Uyarı Şeridi -->
+      <div id="statusBanner" class="status-banner status-ok">
+        Testo 872 referans koşulu (ε = 0.95): 3B baskı PLA+ türbin gövdesi 17.5 °C güvenli aralıkta, vakum motoru sıcak noktası 51.2 °C.
+      </div>
+
+      <!-- Termal Kamera Ekranı + Yan Bilgi Kartı -->
+      <div class="camera-stage">
+        <div class="viewport-card">
+          <div class="viewport-top">
+            <span id="hudTopLeft">E: 0.95 · T_refl: 20.0 °C · 320×240</span>
+            <span id="hudTopRight">Palet: Ironbow · Auto Span</span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="thermalCanvas" width="640" height="360"></canvas>
+            <div class="colorbar-wrap">
+              <span id="cbMax" class="cb-val">52.0°</span>
+              <canvas id="colorbarCanvas" width="22" height="290"></canvas>
+              <span id="cbMin" class="cb-val">13.0°</span>
+            </div>
+          </div>
+          <div class="viewport-bottom">
+            <span><strong class="tag-h">H</strong> Maks: <b id="readHot">51.2 °C</b></span>
+            <span><strong class="tag-c">C</strong> Min: <b id="readCold">14.5 °C</b></span>
+            <span><strong class="tag-m">+</strong> Gövde Merkezi: <b id="readCenter">17.5 °C</b></span>
+            <span><strong class="tag-p">◎</strong> İmleç: <b id="readCursor">17.5 °C</b> (<i id="cursorZone">PLA+ Gövde</i>)</span>
+          </div>
+        </div>
+
+        <!-- Sağ Nokta İnceleme & Radyasyon Bütçesi -->
+        <div class="inspector-card">
+          <h3>Seçili Nokta Radyometrik Analizi</h3>
+          <p class="insp-hint">Görüntüde bir bölgeye tıklayarak imleci kilitleyin veya serbest bırakın.</p>
+          <div class="zone-pill" id="inspZoneName">3B Baskı PLA+ Türbin Gövdesi</div>
+
+          <table class="tele-table">
+            <tbody>
+              <tr><td>Yüzey Gerçek Emisyonu (ε<sub>gerçek</sub>)</td><td id="telEpsTrue">0.95</td></tr>
+              <tr><td>Kamera Emisyon Ayarı (ε<sub>kam</sub>)</td><td id="telEpsCam">0.95</td></tr>
+              <tr><td>Gerçek Yüzey Sıcaklığı (T<sub>gerçek</sub>)</td><td id="telTTrue">17.5 °C</td></tr>
+              <tr><td>Kamera IR Okuması (T<sub>görünür</sub>)</td><td id="telTApp">17.5 °C</td></tr>
+              <tr id="rowTc" class="hidden"><td>K-Tipi Termokupl (Temaslı)</td><td id="telTTc" class="txt-ok">17.5 °C</td></tr>
+              <tr class="tele-sep"><td>Radyometrik Ölçüm Hatası (ΔT)</td><td id="telErrT" class="txt-ok">0.0 °C</td></tr>
+              <tr><td>Yayılan / Yansıyan Payı</td><td id="telRadSplit">%95 / %5</td></tr>
+              <tr><td>Hedef Piksel Boyutu (IFOV)</td><td id="telIfov">1.1 mm/px</td></tr>
+            </tbody>
+          </table>
+
+          <div class="quick-toggles">
+            <label class="switch-row">
+              <input id="chkTape" type="checkbox" />
+              <span>Parlak Alüminyuma Siyah Bant Yapıştır (ε ≈ 0.95)</span>
+            </label>
+            <label class="switch-row switch-alt">
+              <input id="chkThermocouple" type="checkbox" />
+              <span>K-Tipi Temaslı Termokupl Referansını Göster</span>
+            </label>
+            <label class="switch-row">
+              <input id="chkColdObj" type="checkbox" />
+              <span>Kadraja Soğuk Buz Aküsü (−5 °C) Ekle</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3 Sütunlu Kontrol Paneli -->
+      <div class="controls-grid">
+        <!-- Sütun 1: Deney Düzeneği Koşulları -->
+        <div class="ctrl-panel">
+          <h3>Türbin Deney Düzeneği (Gerçek Sahne)</h3>
+
+          <div class="ctrl-row">
+            <label for="slRpm">Nominal Rotor Devri <strong id="valRpm">3000 dev/dk</strong></label>
+            <input id="slRpm" type="range" min="1500" max="3000" step="500" value="3000" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="slRunProgress">Deney Süresi (Başlangıç → Bitiş) <strong id="valRunProgress">%100 (Bitiş)</strong></label>
+            <input id="slRunProgress" type="range" min="0" max="100" step="5" value="100" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="slAlTemp">Parlak Alüminyum Plaka (ε = 0.15) <strong id="valAlTemp">65 °C</strong></label>
+            <input id="slAlTemp" type="range" min="20" max="110" step="1" value="65" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="slTreflTrue">Gerçek Ortam Yansıması (T<sub>refl,gerçek</sub>) <strong id="valTreflTrue">20.0 °C</strong></label>
+            <input id="slTreflTrue" type="range" min="5" max="70" step="0.5" value="20" />
+          </div>
+        </div>
+
+        <!-- Sütun 2: Kamera Radyometrik Ayarları -->
+        <div class="ctrl-panel">
+          <h3>Kamera Radyometrik Ayarları</h3>
+
+          <div class="ctrl-row">
+            <label for="slEpsCam">Kamera Emisyon Ayarı (ε<sub>kam</sub>) <strong id="valEpsCam">0.95</strong></label>
+            <input id="slEpsCam" type="range" min="0.10" max="1.00" step="0.01" value="0.95" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="slTreflCam">Kamera Yansıyan Sıcaklık Ayarı <strong id="valTreflCam">20.0 °C</strong></label>
+            <input id="slTreflCam" type="range" min="5" max="70" step="0.5" value="20" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="slDist">Ölçüm Mesafesi (IFOV Etkisi) <strong id="valDist">0.8 m</strong></label>
+            <input id="slDist" type="range" min="0.3" max="6.0" step="0.1" value="0.8" />
+          </div>
+
+          <div class="ctrl-row">
+            <label for="slNetd">Termal Gürültü / NETD <strong id="valNetd">50 mK</strong></label>
+            <input id="slNetd" type="range" min="0" max="600" step="25" value="50" />
+          </div>
+        </div>
+
+        <!-- Sütun 3: Görüntüleme, Palet ve Skala -->
+        <div class="ctrl-panel">
+          <h3>Görüntüleme, Palet ve Çözünürlük</h3>
+
+          <div class="ctrl-row">
+            <label for="selPalette">Renk Paleti</label>
+            <select id="selPalette" class="ctrl-select">
+              <option value="ironbow" selected>Ironbow (Testo 872 Varsayılan)</option>
+              <option value="rainbow">Rainbow (Yüksek Kontrast)</option>
+              <option value="whitehot">White Hot (Gri Tonlama)</option>
+              <option value="arctic">Arctic (Soğuk–Sıcak)</option>
+            </select>
+          </div>
+
+          <div class="ctrl-row">
+            <label for="selRes">Dedektör Çözünürlüğü (Piksel)</label>
+            <select id="selRes" class="ctrl-select">
+              <option value="320" selected>320 × 240 px (Testo 872)</option>
+              <option value="160">160 × 120 px (Giriş Seviyesi)</option>
+              <option value="64">64 × 48 px (Düşük Çözünürlük)</option>
+            </select>
+          </div>
+
+          <label class="switch-row" style="margin: 10px 0;">
+            <input id="chkAutoSpan" type="checkbox" checked />
+            <span>Otomatik Skala (Auto Level &amp; Span)</span>
+          </label>
+
+          <div id="manualSpanBox" class="manual-span disabled-box">
+            <div class="ctrl-row">
+              <label for="slSpanMin">Manuel Alt Sınır <strong id="valSpanMin">12 °C</strong></label>
+              <input id="slSpanMin" type="range" min="-10" max="60" step="1" value="12" disabled />
+            </div>
+            <div class="ctrl-row">
+              <label for="slSpanMax">Manuel Üst Sınır <strong id="valSpanMax">55 °C</strong></label>
+              <input id="slSpanMax" type="range" min="25" max="120" step="1" value="55" disabled />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EĞİTİM BÖLÜMLERİ -->
+  <main class="content">
+    <div class="container">
+
+      <!-- BÖLÜM 1 -->
+      <article id="sec1" class="chapter">
+        <h2>1. Termal Kamera Aslında Ne Ölçer?</h2>
+        <p>
+          Kızılötesi termal kamera, doğrudan sıcaklığı ölçen bir "fotoğraf makinesi" değildir. Mutlak sıfırın
+          (0 K = −273.15 °C) üzerindeki her cisim, yüzey sıcaklığının dördüncü kuvvetiyle orantılı olarak elektromanyetik
+          ışıma yayar. Termal kameralar bu ışımanın özellikle atmosferden rahatça geçen <strong>8–14 μm (LWIR)</strong>
+          dalga boyu bandındaki toplam radyasyon gücünü algılar.
+        </p>
+        <p>
+          Ancak kamera lensine ulaşan toplam ışınım yalnızca nesnenin kendisinden gelmez; opak bir yüzey için
+          (geçirgenlik τ = 0) iki bileşenin toplamıdır:
+        </p>
+        <div class="eq-box">
+          <strong>Stefan-Boltzmann Toplam Radyasyon Dengesi:</strong> &nbsp;
+          W<sub>toplam</sub> = ε · σ · T<sub>nesne</sub><sup>4</sup> + (1 − ε) · σ · T<sub>yansıyan</sub><sup>4</sup>
+          <span class="eq-note">(σ = 5.6704 × 10⁻⁸ W/m²·K⁴, sıcaklıklar mutlak Kelvin [K] cinsindendir; ε + ρ = 1)</span>
+        </div>
+        <p>
+          Kamera yazılımı, sensörden okuduğu toplam ışınımı kullanıcının girdiği <strong>ε<sub>kam</sub></strong> ve
+          <strong>T<sub>refl,kam</sub></strong> değerleriyle tersine çözerek ekranda bir görünür sıcaklık hesaplar.
+          Dolayısıyla bu iki parametre yanlış girilirse cihaz mükemmel kalibre edilmiş olsa bile ciddi sistematik hata üretir.
+        </p>
+      </article>
+
+      <!-- BÖLÜM 2 -->
+      <article id="sec2" class="chapter">
+        <h2>2. Ölçüm Zinciri ve Termal Kameranın İç Yapısı</h2>
+        <p>
+          AEE 203 dersindeki genel ölçüm zinciri açısından bir kızılötesi termal kamera; dış batarya enerjisi kullandığı
+          için <strong>aktif</strong>, piksel matrisini ayrık dijital seviyelere dönüştürdüğü için <strong>dijital</strong>,
+          dahili mikroişlemci ile radyometrik düzeltme yaptığı için <strong>akıllı (smart)</strong> ve ölçülen sistemi
+          fiziksel temasla soğutmadığı için <strong>temassız (non-invasive)</strong> bir ölçüm sistemidir.
+        </p>
+
+        <div class="chain-grid">
+          <div class="chain-step">
+            <span class="step-num">1</span>
+            <strong>Germanyum Lens</strong>
+            <p>Normal cam LWIR ışığı bloke eder; bu yüzden kızılötesi geçiren özel germanyum/ZnSe optik kullanılır.</p>
+          </div>
+          <div class="chain-arrow">→</div>
+          <div class="chain-step">
+            <span class="step-num">2</span>
+            <strong>Mikrobolometre Dizisi</strong>
+            <p>Her pikselde gelen IR ışınımla ısınan ve direnci değişen (VOx / a-Si) mikro algılayıcı matrisi.</p>
+          </div>
+          <div class="chain-arrow">→</div>
+          <div class="chain-step">
+            <span class="step-num">3</span>
+            <strong>NUC &amp; Radyometrik İşlemci</strong>
+            <p>Dâhili deklanşör (NUC) ile sıfır kayması düzeltilir; ADC ve Stefan-Boltzmann hesabı yapılır.</p>
+          </div>
+          <div class="chain-arrow">→</div>
+          <div class="chain-step">
+            <span class="step-num">4</span>
+            <strong>Sahte Renk Gösterimi</strong>
+            <p>Sıcaklık matrisi seçilen renk paletine (Ironbow vb.) ve Level/Span aralığına haritalanır.</p>
+          </div>
+        </div>
+      </article>
+
+      <!-- BÖLÜM 3 -->
+      <article id="sec3" class="chapter">
+        <h2>3. Emisyon (ε) ve Yansıyan Sıcaklık Hataları</h2>
+        <p>
+          Ölçüm teorisinde <strong>çevresel/değiştirici girdi (modifying input)</strong> olarak adlandırılan en kritik hata
+          kaynağı, düşük emisyonlu parlak metal yüzeylerde ortaya çıkar. Emisyon ne kadar düşükse yansıtıcılık
+          (ρ = 1 − ε) o kadar yüksektir; yani yüzey kızılötesi bantta adeta bir <strong>ayna</strong> gibi davranır.
+        </p>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Malzeme / Yüzey</th>
+              <th>Tipik Emisyon (ε)</th>
+              <th>Yansıtıcılık (1 − ε)</th>
+              <th>Ölçüm Güvenilirliği</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>3B Baskı Mat PLA+ / Siyah Elektrik Bandı</strong></td>
+              <td>0.94 – 0.96</td>
+              <td>0.04 – 0.06</td>
+              <td class="cell-ok">Çok Yüksek (Testo 872: ε = 0.95)</td>
+            </tr>
+            <tr>
+              <td><strong>Mat Boyalı Metal / İnsan Derisi / Su</strong></td>
+              <td>0.92 – 0.98</td>
+              <td>0.02 – 0.08</td>
+              <td class="cell-ok">Yüksek</td>
+            </tr>
+            <tr>
+              <td><strong>Oksitlenmiş Çelik / Pürüzlü Alüminyum</strong></td>
+              <td>0.55 – 0.80</td>
+              <td>0.20 – 0.45</td>
+              <td class="cell-warn">Orta (ε doğrulanmalı)</td>
+            </tr>
+            <tr>
+              <td><strong>Parlak Alüminyum / Cilalı Paslanmaz Çelik</strong></td>
+              <td>0.05 – 0.20</td>
+              <td>0.80 – 0.95</td>
+              <td class="cell-bad">Çok Düşük (Ayna gibi çevreyi yansıtır!)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="callout">
+          <strong>Pratik Laboratuvar Çözümü (Siyah Bant Yöntemi):</strong>
+          Parlak metal bir parçanın sıcaklığını termal kamerayla ölçmeniz gerekiyorsa, yüzeye bilinen yüksek emisyonlu
+          mat siyah elektrik bandı (ε ≈ 0.95) yapıştırıp termal dengeye gelmesini bekleyin. Simülatörde sağ paneldeki
+          <em>"Parlak Alüminyuma Siyah Bant Yapıştır"</em> kutucuğunu işaretleyip aradaki farkı anında görebilirsiniz.
+        </div>
+
+        <button class="btn-load" data-load="emissivityTrap" type="button">↗ Simülatöre Yükle: Parlak Metal Emisyon Tuzağı</button>
+        <button class="btn-load" data-load="reflectionTrap" type="button" style="margin-left: 8px;">↗ Simülatöre Yükle: Sıcak Yansıma Yanılsaması</button>
+      </article>
+
+      <!-- BÖLÜM 4 -->
+      <article id="sec4" class="chapter">
+        <h2>4. Renk Paletleri ve Skala (Level &amp; Span) Okuma Disiplini</h2>
+        <p>
+          Termal görüntülerdeki sarı, mor veya kırmızı renklerin mutlak bir anlamı yoktur; renk yalnızca o anki
+          <strong>alt–üst sıcaklık aralığına (Span)</strong> göre atanır. Kamera <strong>Auto Span</strong> modundayken
+          kadraja çok soğuk bir cisim (örneğin −5 °C buz aküsü) veya çok sıcak bir lamba girdiğinde skala otomatik olarak
+          genişler ve sıcaklığı hiç değişmeyen türbin gövdesinin rengi bambaşka görünür.
+        </p>
+        <ul>
+          <li><strong>Mühendislik Kuralı:</strong> İki farklı deneyi (ör. 1500 dev/dk ile 3000 dev/dk) görsel olarak kıyaslarken mutlaka yan taraftaki sayısal sıcaklık çubuğunu kontrol edin veya <strong>Manuel Skala</strong> kilidi kullanın.</li>
+          <li><strong>Palet Seçimi:</strong> <em>Ironbow</em> gözün sıcak noktaları (H) sezgisel seçmesi için idealdir; <em>White Hot</em> yapısal detayları, <em>Rainbow</em> ise dar sıcaklık farklarını vurgular.</li>
+        </ul>
+        <button class="btn-load" data-load="autoSpanIllusion" type="button">↗ Simülatöre Yükle: Auto-Span Renk Yanılsaması</button>
+      </article>
+
+      <!-- BÖLÜM 5 -->
+      <article id="sec5" class="chapter">
+        <h2>5. Uzamsal Çözünürlük (IFOV), Termal Gürültü (NETD) ve Emisyon Hata Eğrisi</h2>
+        <p>
+          Bir termal kameranın gerçek ölçüm doğruluğunu sınırlayan iki temel cihaz parametresi vardır:
+        </p>
+        <ul>
+          <li><strong>IFOV (Anlık Görüş Alanı):</strong> Tek bir pikselin hedef yüzeyde kapsadığı fiziksel genişliktir ve mesafeyle doğrusal artar. Küçük bir sıcak nokta (ör. rulman veya direnç) en az <strong>3×3 piksel</strong> kaplamıyorsa çevresindeki soğuk arka planla ortalanır ve olduğundan <strong>daha soğuk</strong> okunur.</li>
+          <li><strong>NETD (Gürültü Eşdeğeri Sıcaklık Farkı):</strong> Kameranın rastgele elektronik gürültü nedeniyle ayırt edebildiği en küçük sıcaklık farkıdır (Testo 872'de &lt; 50 mK = 0.05 °C).</li>
+        </ul>
+        <p>
+          Aşağıdaki etkileşimli grafikte gerçek yüzey sıcaklığını ve gerçek emisyonu değiştirerek, kameraya yanlış
+          <strong>ε<sub>kam</sub></strong> girildiğinde okunan sıcaklığın nasıl doğrusal olmayan biçimde saptığını inceleyin:
+        </p>
+
+        <!-- Etkileşimli Radyometrik Hata Eğrisi (Canvas) -->
+        <div class="mini-lab">
+          <div class="mini-controls">
+            <label>Gerçek T<sub>nesne</sub>: <strong id="miniTobjVal">75 °C</strong>
+              <input id="miniTobj" type="range" min="30" max="120" step="5" value="75" />
+            </label>
+            <label>Gerçek ε<sub>gerçek</sub>: <strong id="miniEpsVal">0.20</strong>
+              <input id="miniEps" type="range" min="0.10" max="0.95" step="0.05" value="0.20" />
+            </label>
+            <div class="mini-stats" id="miniStats">ε_kam = 0.95 iken okunan: 34.4 °C (Hata: −40.6 °C)</div>
+          </div>
+          <canvas id="emissivityCurveCanvas" width="840" height="240"></canvas>
+        </div>
+
+        <button class="btn-load" data-load="ifovTrap" type="button">↗ Simülatöre Yükle: Uzak Mesafe IFOV Hatası</button>
+      </article>
+
+      <!-- BÖLÜM 6 -->
+      <article id="sec6" class="chapter">
+        <h2>6. Temaslı (Termokupl / RTD) vs. Temassız (IR Kamera) Sıcaklık Ölçümü</h2>
+        <p>
+          AEE 203 dersinde incelenen temaslı sıcaklık sensörleri (termokupl, RTD, termistör) ile kızılötesi termografi
+          birbirinin rakibi değil, tamamlayıcısıdır. Doğru enstrüman seçimi uygulama koşullarına göre yapılır:
+        </p>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Ölçüt</th>
+              <th>Temaslı (Termokupl / RTD)</th>
+              <th>Temassız (IR Termal Kamera)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Ölçüm Alanı</strong></td>
+              <td>Tek bir fiziksel nokta</td>
+              <td>Aynı anda binlerce nokta (2B sıcaklık haritası)</td>
+            </tr>
+            <tr>
+              <td><strong>Sistemi Bozma (Disturbance)</strong></td>
+              <td>Küçük kütleli parçalarda ısı çekebilir; dönen rotora bağlanamaz</td>
+              <td>Sıfır mekanik temas; dönen veya yüksek voltajlı parçalar için güvenli</td>
+            </tr>
+            <tr>
+              <td><strong>Dinamik Tepki</strong></td>
+              <td>1. derece termal zaman sabiti (τ ≈ 0.5–15 s; kılıfa bağlı)</td>
+              <td>Çok hızlı (mikrobolometre τ ≈ 10 ms; 9–30 Hz kare hızı)</td>
+            </tr>
+            <tr>
+              <td><strong>Başlıca Sistematik Hata</strong></td>
+              <td>Soğuk eklem hatası (CJC), kablo direnci, ısı iletim kaybı</td>
+              <td>Yanlış emisyon (ε), ortam yansıması, IFOV ortalaması, cam/duman engeli</td>
+            </tr>
+            <tr>
+              <td><strong>Tipik Doğruluk</strong></td>
+              <td>Yüksek (±0.1 °C RTD; ±1 °C Termokupl)</td>
+              <td>Orta (±2 °C veya okumanın ±%2'si)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <button class="btn-load" data-load="thermocoupleCmp" type="button">↗ Simülatöre Yükle: IR vs. K-Tipi Termokupl Kıyaslaması</button>
+      </article>
+
+      <!-- BÖLÜM 7 -->
+      <article id="sec7" class="chapter">
+        <h2>7. Deneysel Karşılaştırma (Aachen Türbini), Bağımsız Doğrulama ve Sınırlamalar</h2>
+
+        <h3>1/4 Ölçekli 3B Baskı Aachen Türbini Laboratuvar Verileri (Testo 872, ε = 0.95)</h3>
+        <p>
+          Simülatörün varsayılan türbin sahnesi, 1500–3000 dev/dk aralığında <strong>Testo 872</strong> termal kamera
+          (ε = 0.95) ile alınan gerçek başlangıç–bitiş ölçümlerine göre kalibre edilmiştir. Sürekli soğuk hava emişi
+          sayesinde 3B baskı PLA+ gövde tüm devirlerde <strong>15.7–18.3 °C</strong> aralığında kalarak polimer yumuşama
+          sınırından (60–80 °C) tamamen uzak dururken, ısınma yalnızca vakum motoru bağlantısında toplanmıştır:
+        </p>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Nominal Devir</th>
+              <th>Gerçek Devir</th>
+              <th>3B Baskı Gövde (Başl. → Bitiş)</th>
+              <th>Vakum Motoru Maks. H (Başl. → Bitiş)</th>
+              <th>Termal Değerlendirme</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1500 dev/dk</strong></td>
+              <td>1523 dev/dk</td>
+              <td>18.3 °C → 15.7 °C</td>
+              <td>21.3 °C → 37.0 °C</td>
+              <td class="cell-ok">Güvenli · Düşük motor ısısı</td>
+            </tr>
+            <tr>
+              <td><strong>2000 dev/dk</strong></td>
+              <td>1950 dev/dk</td>
+              <td>17.8 °C → 18.1 °C</td>
+              <td>29.1 °C → 43.8 °C</td>
+              <td class="cell-ok">Güvenli · Dengeli gövde</td>
+            </tr>
+            <tr>
+              <td><strong>2500 dev/dk</strong></td>
+              <td>2490 dev/dk</td>
+              <td>18.0 °C → 17.7 °C</td>
+              <td>35.4 °C → 45.0 °C</td>
+              <td class="cell-ok">En dengeli çalışma noktası</td>
+            </tr>
+            <tr>
+              <td><strong>3000 dev/dk</strong></td>
+              <td>3098 dev/dk</td>
+              <td>16.1 °C → 17.5 °C</td>
+              <td>35.8 °C → 51.2 °C</td>
+              <td class="cell-warn">Deneyler arası soğuma süresi gerekir</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Bağımsız Analitik Doğrulama (El Hesabı vs. Simülatör Motoru)</h3>
+        <p>
+          Aşağıdaki 4 referans durum Stefan-Boltzmann 4. kuvvet radyasyon denklemi ve laboratuvar verileriyle bağımsız
+          olarak hesaplanmıştır. <strong>"Simülatörle Doğrula"</strong> butonuna basarak canlı radyometrik motoru doğrulayın:
+        </p>
+        <button id="btnValidate" class="btn btn-primary" type="button" style="margin-bottom: 14px;">✓ 4 Referans Durumunu Simülatörle Doğrula</button>
+
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Doğrulama Durumu</th>
+              <th>Girdiler</th>
+              <th>Analitik / Deneysel Referans</th>
+              <th>Simülatör Çıktısı</th>
+              <th>Sapma</th>
+            </tr>
+          </thead>
+          <tbody id="validationBody">
+            <tr>
+              <td><strong>V1 · Eşleşen Emisyon (İdeal)</strong></td>
+              <td>T<sub>obj</sub> = 51.2 °C, ε<sub>gerçek</sub> = ε<sub>kam</sub> = 0.95</td>
+              <td>T<sub>görünür</sub> = 51.20 °C (Hata: 0.00 °C)</td>
+              <td class="val-sim">—</td>
+              <td class="val-diff">—</td>
+            </tr>
+            <tr>
+              <td><strong>V2 · Parlak Metal Emisyon Hatası</strong></td>
+              <td>T<sub>obj</sub> = 75.0 °C, ε<sub>gerçek</sub> = 0.15, ε<sub>kam</sub> = 0.95, T<sub>refl</sub> = 22.0 °C</td>
+              <td>T<sub>görünür</sub> = 32.35 °C (ΔT = −42.65 °C)</td>
+              <td class="val-sim">—</td>
+              <td class="val-diff">—</td>
+            </tr>
+            <tr>
+              <td><strong>V3 · Sıcak Yansıma Bozucusu</strong></td>
+              <td>T<sub>obj</sub> = 25.0 °C, ε<sub>gerçek</sub> = 0.20, T<sub>refl,gerçek</sub> = 50 °C, ε<sub>kam</sub> = 0.95, T<sub>refl,kam</sub> = 22 °C</td>
+              <td>T<sub>görünür</sub> = 46.55 °C (ΔT = +21.55 °C)</td>
+              <td class="val-sim">—</td>
+              <td class="val-diff">—</td>
+            </tr>
+            <tr>
+              <td><strong>V4 · Aachen Türbini 3000 dev/dk (Bitiş)</strong></td>
+              <td>Testo 872, ε = 0.95, 3000 dev/dk kararlı bitiş</td>
+              <td>Gövde: 17.5 °C · Motor Maks: 51.2 °C</td>
+              <td class="val-sim">—</td>
+              <td class="val-diff">—</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Model Varsayımları ve Sınırlamalar</h3>
+        <ul>
+          <li><strong>Gri Cisim ve Band Yaklaşımı:</strong> Simülatör, toplam radyasyon Stefan-Boltzmann (T^4) yasasını kullanır; gerçek LWIR (8–14 μm) mikrobolometreler Planck yasasının dar bant integraliyle çalışır, ancak oda–120 °C aralığında hata yönü ve mertebesi büyük ölçüde örtüşür.</li>
+          <li><strong>Opak Yüzey Varsayımı:</strong> Tüm yüzeylerin geçirgenliği τ = 0 kabul edilmiştir (plastik film veya ince cam arkası ölçüm modellenmemiştir).</li>
+          <li><strong>Atmosferik Zayıflama:</strong> Kısa laboratuvar mesafeleri (0.3–6 m) için bağıl nem ve CO₂ soğurması ihmal edilmiş, mesafenin ana etkisi IFOV piksel ortalaması olarak modellenmiştir.</li>
+        </ul>
+      </article>
+
+      <!-- BÖLÜM 8 -->
+      <article id="sec8" class="chapter">
+        <h2>8. Kendini Test Et (IR Termografi ve Hata Analizi Quizi)</h2>
+        <p>Her soruda bir şık seçerek cevabın doğruluğunu ve fiziksel gerekçesini anında görün.</p>
+        <div id="quizScore" class="quiz-score">Puan: 0 / 6</div>
+        <div id="quizContainer" class="quiz-container"></div>
+        <button id="btnQuizReset" class="btn-load" type="button" style="margin-top: 14px;">↺ Quizi Yeniden Başlat</button>
+      </article>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p><strong>AEE 203 Measurement Techniques &amp; Instrumentation</strong> · Kızılötesi Termal Kamera Sanal Ölçüm Laboratuvarı</p>
+      <p class="footer-note">
+        Kaynaklar: Morris &amp; Langari (3rd ed.), 1/4 Ölçekli Aachen Türbini Deneysel Karakterizasyon Çalışması (Testo 872, ε = 0.95).
+        Simülatör eğitim amaçlı radyometrik bir modeldir; tüm piksel sıcaklıkları gerçek zamanlı olarak hesaplanır.
+      </p>
+    </div>
+  </footer>
+
+  <script src="i18n.js"></script>
+  <script src="sim.js"></script>
+</body>
+</html>
